@@ -1,0 +1,21 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: error-rate
+spec:
+  args:
+    - name: hash
+  metrics:
+    - name: error-rate
+      initialDelay: 40s
+      interval: 15s
+      count: 3
+      failureLimit: 0
+      successCondition: len(result) > 0 && result[0] < 0.05
+      provider:
+        prometheus:
+          address: http://prometheus-server.monitoring.svc.cluster.local:80
+          query: |
+            (sum(rate(http_requests_total{rollouts_pod_template_hash="{{args.hash}}",status="500"}[1m])) or vector(0))
+            /
+            sum(rate(http_requests_total{rollouts_pod_template_hash="{{args.hash}}"}[1m]))
