@@ -1,0 +1,38 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bma
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: bma
+  template:
+    metadata:
+      labels:
+        app: bma
+    spec:
+      containers:
+        - name: bma
+          image: break-my-app:v3
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8000
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: bma
+spec:
+  selector:
+    app: bma
+  ports:
+    - port: 80
+      targetPort: 8000
