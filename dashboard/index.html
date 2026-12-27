@@ -1,0 +1,156 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Break My App</title>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;700&family=Atkinson+Hyperlegible&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#101a33;--panel:#1a2849;--text:#eef3ff;--dim:#9fb0d4;--ok:#35e0c2;--warn:#ffc857;--bad:#ff5d73;--mood:var(--ok)}
+*{box-sizing:border-box;margin:0}
+body{background:radial-gradient(ellipse at top,color-mix(in srgb,var(--mood) 22%,transparent),transparent 60%),var(--bg);min-height:100vh;color:var(--text);font-family:'Atkinson Hyperlegible',sans-serif;padding:28px 20px;transition:background .6s}
+main{max-width:1080px;margin:auto}
+h1,h2,button,b{font-family:'Chakra Petch',sans-serif}
+h1{font-size:clamp(2rem,6vw,3.6rem);color:var(--mood)}
+p{color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px;margin-top:22px}
+section{background:var(--panel);border-radius:14px;padding:20px}
+h2{font-size:1.1rem;margin-bottom:14px}
+#pods{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;min-height:170px;align-items:center}
+.hex{width:130px;height:146px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:var(--ok);color:#0b1530;border:0;cursor:pointer;transition:transform .25s,filter .25s}
+.hex b{display:block;font-size:1.3rem}
+.hex:hover,.hex:focus-visible{transform:scale(1.09);filter:brightness(1.2)}
+.hex.starting{background:var(--warn)}.hex.dying{background:var(--bad);transform:scale(.8) rotate(10deg)}
+.hex.canary{background:repeating-linear-gradient(45deg,var(--bad) 0 10px,#ff8b9b 10px 20px)}
+canvas{width:100%;height:170px}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:18px}
+.acts button{flex:1;min-width:200px;font-size:1.15rem;font-weight:700;padding:16px;border:0;border-radius:10px;cursor:pointer;background:var(--warn);color:#101a33}
+#rel{background:var(--bad)}.acts button:disabled{opacity:.45;cursor:wait}
+button:focus-visible{outline:3px solid var(--text);outline-offset:3px}
+.score{display:flex;justify-content:space-between;text-align:center}.score b{display:block;font-size:2rem}
+ul{list-style:none;line-height:1.9;max-height:190px;overflow:auto}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.pill{display:inline-block;border:1px solid #ffffff26;border-radius:20px;padding:5px 12px;margin-left:8px;font-size:.85rem;color:var(--dim)}
+.pill::before{content:"● ";color:var(--bad)}.pill.up::before{color:var(--ok)}
+h1{font-size:2.4rem}main{max-width:1800px}body{padding:18px 24px}
+.grid{grid-template-columns:repeat(6,1fr);gap:14px;margin-top:14px}
+section{grid-column:span 2;padding:16px}section.half{grid-column:span 3}
+.acts{margin-top:12px}.acts button{padding:12px}
+#bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:var(--ok);margin-top:14px}
+#can{width:0;background:var(--bad);transition:width .6s}
+#split{display:flex;justify-content:space-between;margin-top:4px}
+.hex{width:100px;height:112px}
+.score{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+.top{display:flex;justify-content:space-between;align-items:start;gap:8px}
+label{color:var(--dim);font-size:.9rem;cursor:pointer;white-space:nowrap}
+ul{height:150px}.test{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #ffffff1a}
+#suite{margin-top:12px;padding:10px 20px;border:0;border-radius:8px;background:var(--ok);color:#101a33;font-weight:700;cursor:pointer}
+#suite:disabled{opacity:.45}
+@media(max-width:1000px){section,section.half{grid-column:span 6}}
+.hex{width:122px;height:142px;font-size:.82rem;line-height:1.35}
+.hex b{font-size:1.1rem}.hex span{display:block}
+canvas{height:190px}#caught{font-size:1.3rem;line-height:2.6rem}
+dialog{margin:auto;background:var(--panel);color:var(--text);border:2px solid var(--bad);border-radius:14px;padding:24px;max-width:400px}
+dialog::backdrop{background:#000a}
+dialog button{margin:18px 10px 0 0;padding:10px 22px;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+dialog button[value=yes]{background:var(--bad)}
+</style></head><body><main>
+<header><h1 id="head">Connecting</h1><div><span class="pill" id="cluster">Cluster: Checking</span><span class="pill" id="prometheus">Prometheus: Checking</span><span class="pill" id="argo">Argo Rollouts: Checking</span></div></header><p id="sub" aria-live="polite">Looking for the cluster</p>
+<div class="acts"><button id="one">Kill a random pod</button><button id="all">Wipe out all pods</button><button id="rel">Ship a bad release</button></div>
+<div id="bar"><div style="flex:1"></div><div id="can"></div></div><p id="split"><span id="st">Stable: 100%</span><span id="ct">Canary: 0%</span></p>
+<div class="grid">
+<section><h2>Live pods (click one to kill it)</h2><div id="pods"></div></section>
+<section><div class="top"><h2>Error rate, limit 5%</h2><label><input type="checkbox" id="auto" role="switch"> <span id="al">Auto Traffic: OFF</span></label></div><canvas id="graph" width="600" height="220"></canvas><p id="rate">Waiting for traffic</p></section>
+<section><h2>Scoreboard</h2><div class="score"><p><b id="n">0</b>Recoveries</p><p><b id="avg">-</b>Avg Recovery (s)</p><p><b id="best">-</b>Fastest Recovery (s)</p><p><b id="caught">Not triggered</b>Rollback Time (s)</p></div></section>
+<section class="half"><h2>What happened</h2><ul id="log"></ul></section>
+<section class="half"><h2>Past Failure Replay (Chaos Regression)</h2><div class="test"><span>Pod Crash Loop Recovery</span><span id="t0">Not run</span></div><div class="test"><span>500 Error Spike Auto-Rollback</span><span id="t1">Not run</span></div><div class="test"><span>Total Pod Wipeout Self-Heal</span><span id="t2">Not run</span></div><button id="suite">Run Replay Suite</button></section>
+</div></main>
+<dialog id="confirm"><form method="dialog"><h2>Wipe out all pods?</h2><p>Every pod will be deleted. The app will be down until new pods are ready.</p><button value="no" autofocus>Cancel</button><button value="yes">Wipe out</button></form></dialog>
+<script>
+const $=id=>document.getElementById(id);
+let runs=[],drawn='',last={},hist=Array(60).fill(0),busy=false,prev={},armed=0;
+const log=t=>{const li=document.createElement('li');li.textContent=new Date().toLocaleTimeString()+'  '+t;$('log').prepend(li)};
+async function post(url){
+  const r=await fetch(url,{method:'POST',headers:{'x-bma':'1'}}),d=await r.json();
+  if(!r.ok) throw new Error(d.detail); return d;
+}
+async function kill(q){
+  if(busy) return false; busy=true; let ok=false; $('one').disabled=$('all').disabled=true; log('Chaos started');
+  try{
+    const d=await post('/api/kill'+q); runs.push(d.seconds); ok=d.seconds;
+    $('n').textContent=runs.length;
+    $('avg').textContent=(runs.reduce((a,b)=>a+b)/runs.length).toFixed(1);
+    $('best').textContent=Math.min(...runs);
+    log(`${d.victims} pod(s) replaced in ${d.seconds} s`);
+  }catch(e){log(e.message)}
+  busy=false; $('one').disabled=$('all').disabled=false; return ok;
+}
+$('one').onclick=()=>kill('');
+$('all').onclick=()=>{$('confirm').returnValue='';$('confirm').showModal()};
+$('confirm').onclose=()=>{if($('confirm').returnValue==='yes')kill('?everything=true')};
+$('rel').onclick=async()=>{
+  $('rel').disabled=true;
+  try{await post('/api/release');log('Release changed')}catch(e){log(e.message)}
+  $('rel').disabled=false;
+};
+const times=Array(60).fill('');
+function graph(){
+  const c=$('graph').getContext('2d'),x=i=>50+i*535/59,y=v=>185-Math.min(v,60)*2.8;
+  c.clearRect(0,0,600,220);c.font='15px sans-serif';c.fillStyle='#9fb0d4';c.lineWidth=1;c.strokeStyle='#ffffff1f';
+  c.textAlign='right';for(const v of [0,20,40,60]){c.fillText(v+'%',42,y(v)+5);c.beginPath();c.moveTo(50,y(v));c.lineTo(585,y(v));c.stroke()}
+  for(const [i,al] of [[0,'left'],[30,'center'],[59,'right']]){c.textAlign=al;c.fillText(times[i],x(i),212)}
+  c.strokeStyle=c.fillStyle='#ffc857';c.setLineDash([8,8]);c.beginPath();c.moveTo(50,y(5));c.lineTo(585,y(5));c.stroke();c.setLineDash([]);
+  c.textAlign='left';c.fillText('5% limit',56,y(5)-6);
+  c.beginPath();hist.forEach((v,i)=>c.lineTo(x(i),y(v)));c.strokeStyle='#ff5d73';c.lineWidth=3;c.stroke();
+}
+async function refresh(){
+  try{
+    const r=await fetch('/api/state'); if(!r.ok) throw 0;
+    const s=await r.json(),ready=s.pods.filter(p=>p.state==='ready').length;
+    const [head,mood]=s.aborted&&ready>=s.desired?['Rolled back','--ok']:ready===0||s.bad&&!s.aborted?['Degraded','--bad']:ready<s.desired||s.phase!=='Healthy'?['Recovering','--warn']:['Healthy','--ok'];
+    $('head').textContent=head;document.body.style.setProperty('--mood',`var(${mood})`);
+    $('sub').textContent=`${ready} of ${s.desired} pods ready. Argo phase: ${s.phase}`;
+    $('rel').textContent=s.bad?'Clear bad release':'Ship a bad release';
+    if(s.caught&&s.caught!==prev.caught){$('caught').textContent=s.caught;log(`Argo stopped the bad release after ${s.caught} s`)}
+    prev=s;
+    const c=s.pods.filter(p=>p.canary&&p.state!=='dying').length, w=s.aborted?0:Math.round(c/Math.max(s.pods.filter(p=>p.state!=='dying').length,1)*100);
+    $('can').style.width=w+'%';$('st').textContent=`Stable: ${100-w}%`;
+    $('ct').textContent=s.aborted?'Canary: Rolled Back (0%)':`Canary: ${w}%`;
+    $('auto').checked=s.traffic;$('al').textContent=s.traffic?'Auto Traffic: ON (~10 req/s)':'Auto Traffic: OFF';
+    const now=JSON.stringify(s.pods.map(p=>[p.name,p.state,p.canary,p.version]));
+    if(now!==drawn){drawn=now;$('pods').replaceChildren(...s.pods.map(p=>{
+      const d=document.createElement('button');d.className=`hex ${p.state}${p.canary?' canary':''}`;
+      for(const [tag,text] of [['b',p.name.split('-').pop()],['span',p.canary?'Canary':'Stable'],['span',p.state==='ready'?'Ready':'Not ready'],['span',p.version]]){
+        const el=document.createElement(tag);el.textContent=text;d.append(el)}
+      d.onclick=()=>kill('?pod='+encodeURIComponent(p.name));return d;}))}
+    let total=0,bad=0;
+    s.pods.forEach(p=>{for(const k in p.counts){const id=p.name+k;if(id in last){const n=Math.max(0,p.counts[k]-last[id]);total+=n;if(k==='500')bad+=n}else if(k==='500'){bad+=p.counts[k];total+=p.counts[k]}last[id]=p.counts[k]}});
+    const pct=total?bad/total*100:0;hist.push(pct);hist.shift();times.push(new Date().toLocaleTimeString([], {hour12:false}));times.shift();graph();
+    $('rate').textContent=total?`${pct.toFixed(0)}% of the latest ${total} requests failed`:'No new requests';
+  }catch(e){$('head').textContent='Cluster not reachable';$('sub').textContent='Check that Docker Desktop is running'}
+  setTimeout(refresh,1000);
+}
+$('auto').onchange=async e=>{try{await post('/api/traffic?on='+e.target.checked)}catch(x){log(x.message)}};
+async function health(){
+  let d={};try{d=await(await fetch('/api/health')).json()}catch(e){}
+  for(const [k,n,y,no] of [['cluster','Cluster','Connected','Offline'],['prometheus','Prometheus','Scraping','Not scraping'],['argo','Argo Rollouts','Active','Down']]){
+    $(k).textContent=`${n}: ${d[k]?y:no}`;$(k).classList.toggle('up',!!d[k])}
+  setTimeout(health,5000);
+}
+const get=async()=>(await fetch('/api/state')).json();
+async function until(test,sec){const end=Date.now()+sec*1000;while(Date.now()<end){if(test(await get()))return true;await new Promise(r=>setTimeout(r,1000))}return false}
+const healthy=s=>s.phase==='Healthy'&&!s.bad&&s.pods.filter(p=>p.state==='ready').length===s.desired;
+const tests=[
+  async()=>{let sum=0;for(let i=0;i<3;i++){const t=await kill('');if(!t||!await until(healthy,60))return false;sum+=t}return sum/3},
+  async()=>{await post('/api/release');let t;try{return await until(s=>(t=s.caught,s.aborted),180)&&t}finally{if((await get()).bad)await post('/api/release')}},
+  async()=>await kill('?everything=true')
+];
+$('suite').onclick=async()=>{
+  $('suite').disabled=$('rel').disabled=true;
+  tests.forEach((_,i)=>$('t'+i).textContent='Queued');
+  for(let i=0;i<tests.length;i++){
+    let ok=false;$('t'+i).textContent='Running';
+    try{ok=await until(healthy,90)&&await tests[i]()}catch(e){log(e.message)}
+    $('t'+i).textContent=ok?`Passed, ${i===0?'avg ':''}${ok.toFixed(1)} s`:'Failed';
+  }
+  $('suite').disabled=$('rel').disabled=false;
+};
+health();refresh();
+</script></body></html>
