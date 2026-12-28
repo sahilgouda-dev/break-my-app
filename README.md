@@ -2,19 +2,27 @@
 
 # 💥 Break My App
 
-![CI](https://github.com/sahilgouda-dev/break-my-app/actions/workflows/ci.yml/badge.svg)
-
 ### Go on, break it. It fixes itself.
 
-A chaos dashboard for a self-healing Kubernetes app: kill pods, wipe out the deployment or ship a broken release, and watch the platform recover.
+[![CI](https://github.com/sahilgouda-dev/break-my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/sahilgouda-dev/break-my-app/actions)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
+![Argo Rollouts](https://img.shields.io/badge/Argo_Rollouts-EF7B4D?logo=argo&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
+![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)
+![AWS](https://img.shields.io/badge/AWS_EKS-232F3E)
+![Trivy](https://img.shields.io/badge/Trivy-1904DA)
 
-![Kubernetes](https://img.shields.io/badge/Kubernetes-kind-326CE5?style=for-the-badge&logo=kubernetes&logoColor=white)
-![Argo](https://img.shields.io/badge/Argo_Rollouts-canary-EF7B4D?style=for-the-badge&logo=argo&logoColor=white)
-![Prometheus](https://img.shields.io/badge/Prometheus-metrics-E6522C?style=for-the-badge&logo=prometheus&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?style=for-the-badge&logo=fastapi&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-container-2496ED?style=for-the-badge&logo=docker&logoColor=white)
+**A broken release ships. Nobody touches anything. It gets rolled back.**
 
-<img src="screenshots/01-healthy.png" alt="Healthy dashboard" width="100%">
+<img src="screenshots/demo.gif" alt="A bad release being detected and rolled back, at 4x speed" width="100%">
+
+<sub>Real recording at 4x speed: canary, error spike, automatic rollback</sub>
+
+| 🛡️ Rollback | 🔁 Pod recovery | 🌪️ Full wipeout | ✅ Replay suite |
+|:---:|:---:|:---:|:---:|
+| **42.7 to 45.4 s** | **7.8 s** avg | **4.3 s** | **3 / 3** passed |
+
+<sub>From one recorded demo run</sub>
 
 </div>
 
@@ -38,6 +46,25 @@ sequenceDiagram
   Note over A: All traffic back on stable pods
 ```
 
+## 🏗️ Architecture
+
+```mermaid
+flowchart TB
+  subgraph CI["GitHub Actions"]
+    B[Build image] --> T[Trivy scan]
+  end
+  subgraph K8s["Kubernetes"]
+    A[Argo Rollouts] --> S[Stable pods]
+    A --> C[Canary pod]
+    P[Prometheus]
+  end
+  D[Chaos dashboard] -->|kubectl| A
+  P -->|scrapes| S
+  P -->|scrapes| C
+  A -->|canary error rate| P
+  TF[Terraform] -->|provisions| AWS[AWS VPC, EKS, ECR]
+```
+
 ## 🕹️ What you can break
 
 | Action | What happens |
@@ -46,14 +73,6 @@ sequenceDiagram
 | 🌪️ Wipe out all pods | Full outage, then recovery |
 | ☠️ Ship a bad release | Canary fails analysis and is rolled back |
 | 🔁 Replay suite | Three past failures run again as regression tests |
-
-## 📊 One recorded demo run
-
-| Test | Result |
-|---|---|
-| Bad release aborted | 45.4 s and 42.7 s |
-| Replay: pod kill recovery | average 7.8 s over 3 kills |
-| Replay: full wipeout recovery | 4.3 s |
 
 ## 🎬 Gallery
 
@@ -66,10 +85,17 @@ sequenceDiagram
 | ![](screenshots/06-replay-running.png) | ![](screenshots/07-replay-passed.png) |
 
 ## 🧠 Engineering decisions
-- **Canary over rolling update:** limits who sees a broken version.
-- **Argo decides, not the dashboard:** rollback works even with the browser closed.
+- **Canary over rolling update:** fewer users see a broken version.
+- **Argo decides, not the dashboard:** rollback works with the browser closed.
 - **No data means fail:** a release is not promoted without evidence.
-- **Debugging win:** Argo CRDs exceeded the annotation size limit; `kubectl apply --server-side` solved it.
+
+## 🔧 War stories
+
+| Problem | Fix |
+|---|---|
+| Argo CRDs exceeded the annotation size limit | `kubectl apply --server-side` |
+| Trivy flagged `setuptools 70.3.0`, and upgrading did not clear it | Inspected the image and removed `pip` from it |
+| GitHub Action tags can be hijacked, as `trivy-action` was in 2026 | Pinned the action to a commit SHA |
 
 ## 🚀 Run it
 <details>
@@ -93,4 +119,4 @@ uvicorn app:app --app-dir dashboard --port 5050
 > The dashboard controls a real cluster and has no login. Run it locally only.
 
 ## 🗺️ Next
-Argo CD GitOps, ALB ingress and Loki logs. Terraform for VPC, EKS and ECR is in `infra/`; CI builds and scans the image with Trivy.
+Argo CD GitOps, ALB ingress and Loki logs.
