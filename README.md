@@ -2,6 +2,8 @@
 
 # 💥 Break My App
 
+![CI](https://github.com/sahilgouda-dev/break-my-app/actions/workflows/ci.yml/badge.svg)
+
 ### Go on, break it. It fixes itself.
 
 A chaos dashboard for a self-healing Kubernetes app: kill pods, wipe out the deployment or ship a broken release, and watch the platform recover.
@@ -91,4 +93,4 @@ uvicorn app:app --app-dir dashboard --port 5050
 > The dashboard controls a real cluster and has no login. Run it locally only.
 
 ## 🗺️ Next
-AWS (EKS, ECR, ALB) with Terraform, CI with GitHub Actions and Trivy, GitOps with Argo CD.
+Argo CD GitOps, ALB ingress and Loki logs. Terraform for VPC, EKS and ECR is in `infra/`; CI builds and scans the image with Trivy.
