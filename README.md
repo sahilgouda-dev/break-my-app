@@ -12,7 +12,7 @@ A chaos dashboard for a self-healing Kubernetes app: kill pods, wipe out the dep
 ![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?style=for-the-badge&logo=fastapi&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-container-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-<img src="screenshots/01-healthy-dashboard.png" alt="Healthy dashboard" width="100%">
+<img src="screenshots/01-healthy.png" alt="Healthy dashboard" width="100%">
 
 </div>
 
@@ -45,27 +45,23 @@ sequenceDiagram
 | ☠️ Ship a bad release | Canary fails analysis and is rolled back |
 | 🔁 Replay suite | Three past failures run again as regression tests |
 
-## 📊 Measured on a local kind cluster
+## 📊 One recorded demo run
 
-| Test | Result | Sample |
-|---|---|---|
-| Bad release aborted | 45.3 s and 51.8 s | 2 runs |
-| Single pod recovery (shell script) | median 2 s, worst 12 s | 5 runs |
-| Single pod recovery (dashboard) | average 8.1 s | 5 runs |
-
-Small samples, and the two recovery tools time things slightly differently.
+| Test | Result |
+|---|---|
+| Bad release aborted | 45.4 s and 42.7 s |
+| Replay: pod kill recovery | average 7.8 s over 3 kills |
+| Replay: full wipeout recovery | 4.3 s |
 
 ## 🎬 Gallery
 
-| Pod recovery | Wipeout confirmation |
+| Pod recovery | Wipeout recovery |
 |---|---|
-| ![](screenshots/02-pod-recovery.png) | ![](screenshots/03-wipeout-confirmation.png) |
-| **Bad release** | **Rollback** |
-| ![](screenshots/04-bad-release.png) | ![](screenshots/05-rollback.png) |
-| **Error spike** | **Rollback complete** |
-| ![](screenshots/06-error-spike.png) | ![](screenshots/07-rollback-complete.png) |
-| **Replay suite** | **Recovery results** |
-| ![](screenshots/08-replay-suite.png) | ![](screenshots/09-recovery-results.png) |
+| ![](screenshots/02-pod-recovery.png) | ![](screenshots/03-wipeout-recovery.png) |
+| **Canary with a bad release** | **Automatic rollback** |
+| ![](screenshots/04-bad-release-canary.png) | ![](screenshots/05-auto-rollback.png) |
+| **Replay suite running** | **All tests passed** |
+| ![](screenshots/06-replay-running.png) | ![](screenshots/07-replay-passed.png) |
 
 ## 🧠 Engineering decisions
 - **Canary over rolling update:** limits who sees a broken version.
