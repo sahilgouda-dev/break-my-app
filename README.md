@@ -118,5 +118,3 @@ uvicorn app:app --app-dir dashboard --port 5050
 
 > The dashboard controls a real cluster and has no login. Run it locally only.
 
-## 🗺️ Next
-Argo CD GitOps, ALB ingress and Loki logs.
