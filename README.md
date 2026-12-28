@@ -109,7 +109,7 @@ helm repo add prometheus-community https://prometheus-community.github.io/helm-c
 helm install prometheus prometheus-community/prometheus -n monitoring --create-namespace --set alertmanager.enabled=false --set prometheus-pushgateway.enabled=false --set server.global.scrape_interval=10s
 docker build -t break-my-app:v4 .
 kind load docker-image break-my-app:v4 --name bma
-kubectl apply -f analysis.yaml -f k8s.yaml
+kubectl apply -f deploy/
 python3 -m venv venv && source venv/bin/activate
 pip install -r requirements.txt
 uvicorn app:app --app-dir dashboard --port 5050
