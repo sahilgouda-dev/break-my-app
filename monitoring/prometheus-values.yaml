@@ -1,0 +1,22 @@
+alertmanager:
+  enabled: true
+  persistence:
+    enabled: false
+prometheus-pushgateway:
+  enabled: false
+server:
+  global:
+    scrape_interval: 10s
+    evaluation_interval: 10s
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: bma
+        rules:
+          - alert: HighErrorRate
+            expr: sum(rate(http_requests_total{app="bma",status="500"}[1m])) / sum(rate(http_requests_total{app="bma"}[1m])) > 0.05
+            for: 15s
+            labels:
+              severity: critical
+            annotations:
+              summary: "Break My App error rate is above 5%"
