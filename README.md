@@ -7,7 +7,9 @@
 [![CI](https://github.com/sahilgouda-dev/break-my-app/actions/workflows/ci.yml/badge.svg)](https://github.com/sahilgouda-dev/break-my-app/actions)
 ![Kubernetes](https://img.shields.io/badge/Kubernetes-326CE5?logo=kubernetes&logoColor=white)
 ![Argo Rollouts](https://img.shields.io/badge/Argo_Rollouts-EF7B4D?logo=argo&logoColor=white)
+![Argo CD](https://img.shields.io/badge/Argo_CD-EF7B4D?logo=argo&logoColor=white)
 ![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?logo=prometheus&logoColor=white)
+![Grafana](https://img.shields.io/badge/Grafana_+_Loki-F46800?logo=grafana&logoColor=white)
 ![Terraform](https://img.shields.io/badge/Terraform-844FBA?logo=terraform&logoColor=white)
 ![AWS](https://img.shields.io/badge/AWS_EKS-232F3E)
 ![Trivy](https://img.shields.io/badge/Trivy-1904DA)
@@ -22,7 +24,9 @@
 |:---:|:---:|:---:|:---:|
 | **42.7 to 45.4 s** | **7.8 s** avg | **4.3 s** | **3 / 3** passed |
 
-<sub>From one recorded demo run</sub>
+<sub>From one recorded demo run on a local kind cluster</sub>
+
+[Problem](#-the-problem) · [How it works](#-how-a-bad-release-gets-stopped) · [AWS proof](#%EF%B8%8F-proven-on-aws-eks) · [Observability](#-observability) · [Run it](#-run-it)
 
 </div>
 
@@ -39,7 +43,7 @@ sequenceDiagram
   participant P as Prometheus
   You->>A: Ship a bad release
   A->>C: Start one new pod
-  C-->>P: 500 errors show up in /metrics
+  P->>C: Scrape /metrics
   A->>P: What is the canary error rate?
   P-->>A: Above 5%
   A->>C: Abort and remove
@@ -50,20 +54,50 @@ sequenceDiagram
 
 ```mermaid
 flowchart TB
-  subgraph CI["GitHub Actions"]
-    B[Build image] --> T[Trivy scan]
-  end
+  G[GitHub] --> CI[GitHub Actions: build and Trivy scan]
+  G -->|GitOps sync| CD[Argo CD]
   subgraph K8s["Kubernetes"]
-    A[Argo Rollouts] --> S[Stable pods]
-    A --> C[Canary pod]
-    P[Prometheus]
+    CD --> R[Argo Rollouts]
+    R --> S[Stable pods]
+    R --> C[Canary pod]
+    P[Prometheus] -->|scrapes| S
+    P -->|scrapes| C
+    R -->|queries error rate| P
+    P --> AM[Alertmanager]
+    AL[Alloy] -->|ships logs| L[Loki]
+    GF[Grafana] --> L
   end
-  D[Chaos dashboard] -->|kubectl| A
-  P -->|scrapes| S
-  P -->|scrapes| C
-  A -->|canary error rate| P
-  TF[Terraform] -->|provisions| AWS[AWS VPC, EKS, ECR]
+  D[Chaos dashboard] -->|kubectl| R
 ```
+
+## ☁️ Proven on AWS EKS
+
+- VPC, EKS and ECR provisioned with Terraform (ap-south-1)
+- Image pushed to ECR and run as an Argo Rollout with 3 replicas
+- Exposed through an ALB (AWS Load Balancer Controller with EKS Pod Identity, set up with the AWS CLI and Helm), restricted to one IP
+- A bad release failed its Prometheus analysis and was aborted; stable pods stayed up
+- Everything destroyed after the demo to avoid cost
+
+**Canary rollback on EKS**
+
+![Canary rollback on EKS](screenshots/eks_rollback.png)
+
+**App served through the ALB**
+
+![ALB health check](screenshots/eks_health.png)
+
+## 🔭 Observability
+Run on the local kind cluster.
+
+**Alert lifecycle:** `HighErrorRate` fires when more than 5% of requests fail.
+
+| Pending | Firing |
+|---|---|
+| ![Alert pending](screenshots/alert_1.png) | ![Alert firing](screenshots/alert_2.png) |
+
+**Logs:** Alloy ships pod logs to Loki, queried in Grafana with `{app="bma"}`.
+
+![App logs in Grafana](screenshots/grafana_1.png)
 
 ## 🕹️ What you can break
 
@@ -88,6 +122,7 @@ flowchart TB
 - **Canary over rolling update:** fewer users see a broken version.
 - **Argo decides, not the dashboard:** rollback works with the browser closed.
 - **No data means fail:** a release is not promoted without evidence.
+- **Argo CD self-heal off:** otherwise it would revert the dashboard's changes.
 
 ## 🔧 War stories
 
@@ -97,16 +132,26 @@ flowchart TB
 | Trivy flagged `setuptools 70.3.0`, and upgrading did not clear it | Inspected the image and removed `pip` from it |
 | GitHub Action tags can be hijacked, as `trivy-action` was in 2026 | Pinned the action to a commit SHA |
 
+## 🗂️ Repo map
+
+| Folder | Contents |
+|---|---|
+| `deploy/` | Rollout, Service, AnalysisTemplate |
+| `dashboard/` | Chaos dashboard |
+| `infra/` | Terraform for VPC, EKS, ECR |
+| `monitoring/` | Prometheus, Loki, Alloy, Grafana values |
+| `argocd/`, `aws/` | GitOps app, ALB ingress |
+
 ## 🚀 Run it
 <details>
-<summary>Setup commands (Docker, kind, kubectl, Helm, Argo Rollouts plugin needed)</summary>
+<summary>Setup commands (needs Docker, kind, kubectl, Helm, Argo Rollouts plugin)</summary>
 
 ```bash
 kind create cluster --name bma
 kubectl create namespace argo-rollouts
 kubectl apply --server-side -n argo-rollouts -f https://github.com/argoproj/argo-rollouts/releases/latest/download/install.yaml
 helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
-helm install prometheus prometheus-community/prometheus -n monitoring --create-namespace --set alertmanager.enabled=false --set prometheus-pushgateway.enabled=false --set server.global.scrape_interval=10s
+helm install prometheus prometheus-community/prometheus -n monitoring --create-namespace -f monitoring/prometheus-values.yaml
 docker build -t break-my-app:v4 .
 kind load docker-image break-my-app:v4 --name bma
 kubectl apply -f deploy/
@@ -117,15 +162,3 @@ uvicorn app:app --app-dir dashboard --port 5050
 </details>
 
 > The dashboard controls a real cluster and has no login. Run it locally only.
-
-
-## Deployed on AWS EKS
-
-- VPC, EKS and ECR provisioned with Terraform (ap-south-1)
-- App image pushed to ECR and run as an Argo Rollout with 3 replicas
-- Exposed through an ALB (AWS Load Balancer Controller, EKS Pod Identity), restricted to one IP
-- A bad release failed the Prometheus analysis and was aborted; the stable version kept serving
-- Infrastructure destroyed after the demo to avoid cost
-
-![ALB health check](screenshots/eks_health.png)
-![Canary rollback on EKS](screenshots/eks_rollback.png)
