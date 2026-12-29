@@ -118,3 +118,14 @@ uvicorn app:app --app-dir dashboard --port 5050
 
 > The dashboard controls a real cluster and has no login. Run it locally only.
 
+
+## Deployed on AWS EKS
+
+- VPC, EKS and ECR provisioned with Terraform (ap-south-1)
+- App image pushed to ECR and run as an Argo Rollout with 3 replicas
+- Exposed through an ALB (AWS Load Balancer Controller, EKS Pod Identity), restricted to one IP
+- A bad release failed the Prometheus analysis and was aborted; the stable version kept serving
+- Infrastructure destroyed after the demo to avoid cost
+
+![ALB health check](screenshots/eks_health.png)
+![Canary rollback on EKS](screenshots/eks_rollback.png)
